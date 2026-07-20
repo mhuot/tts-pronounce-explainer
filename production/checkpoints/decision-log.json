@@ -1,0 +1,58 @@
+{
+  "project": "tts-pronounce-explainer",
+  "pipeline": "animated-explainer",
+  "created": "2026-07-20",
+  "budget": { "mode": "observe", "estimated_usd": 0.0, "actual_usd": 0.0 },
+  "_schema_note": "Append-only. A decision's identity is the (category, subject) pair; to change a decision, APPEND a new entry with the identical category+subject and move the old choice into options_considered with rejected_because explaining the change. Never edit or delete old entries.",
+  "decisions": [
+    {
+      "category": "pipeline_selection",
+      "subject": "Production pipeline",
+      "selected": "local HyperFrames + Kokoro + FFmpeg (the skill's own toolchain)",
+      "options_considered": ["local HyperFrames + Kokoro + FFmpeg", "cloud video generation"],
+      "rejected_because": "cloud generation contradicts the skill's offline-deterministic premise and the subject of the video",
+      "confidence": 0.95,
+      "approved_by": "user brief"
+    },
+    {
+      "category": "explainer_shape",
+      "subject": "Explainer shape",
+      "selected": "concept explainer (step diagrams)",
+      "options_considered": ["concept explainer (step diagrams)", "solution preview (UI tour)"],
+      "rejected_because": "the subject is a code-level mechanism, not a product UI; step diagrams fit",
+      "confidence": 0.9
+    },
+    {
+      "category": "voice_selection",
+      "subject": "Narration voice",
+      "selected": "Kokoro af_heart @ speed 1.1",
+      "options_considered": ["Kokoro af_heart @ 1.1", "other Kokoro voices"],
+      "rejected_because": "af_heart @ 1.1 is the skill's calibrated default; word-budget math assumes it",
+      "confidence": 0.9
+    },
+    {
+      "category": "music_selection",
+      "subject": "Background music",
+      "selected": "none (narration only)",
+      "options_considered": ["none", "synthesized ambient pad"],
+      "rejected_because": "concept explainer reads better dry; skill notes music is optional and often skipped",
+      "confidence": 0.85
+    },
+    {
+      "category": "output_profile",
+      "subject": "Master output",
+      "selected": "1920x1080 H.264+AAC master via hyperframes render --quality high",
+      "options_considered": ["1080p H.264 master", "loudnorm publication derivative"],
+      "rejected_because": "no publication target requested; master plays everywhere, derivative can be made later",
+      "confidence": 0.9
+    },
+    {
+      "category": "approval_gates",
+      "subject": "Approval gates",
+      "selected": "self-review with frame QA; user is repo owner and reviews the final MP4",
+      "options_considered": ["self-review + owner review", "ship without review"],
+      "rejected_because": "skill non-negotiable: the subject's owner signs off before the video ships",
+      "confidence": 1.0
+    }
+  ]
+}

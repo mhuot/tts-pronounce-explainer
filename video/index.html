@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <title>How the pipeline learns to say ECG</title>
 <!--
-  Timing derived from production/assets/audio/durations.json (LOCKED script):
-    d = [5.85, 12.00, 9.23, 10.18, 10.53, 7.35]
-    narration starts n = [0.50, 6.85, 19.35, 29.08, 39.76, 50.79]
-    scene starts     S = [0, 6.55, 19.05, 28.78, 39.46, 50.49]
-    TOTAL = 59.00 (last narration ends 58.14 + fade)
+  Timing derived from production/assets/audio/durations.json (LOCKED script v2):
+    d = [5.85, 12.00, 9.23, 10.18, 10.32, 7.35]
+    narration starts n = [0.50, 6.85, 19.35, 29.08, 39.76, 50.58]
+    scene starts     S = [0, 6.55, 19.05, 28.78, 39.46, 50.28]
+    TOTAL = 58.80 (last narration ends 57.93 + fade)
   The three timing surfaces that must agree: scene data-start/duration,
   audio data-start, and the JS S1..S6 constants below.
 -->
@@ -116,7 +116,7 @@
 </head>
 <body>
 <div id="stage" data-composition-id="tts-pronounce-explainer" data-start="0"
-     data-duration="59" data-width="1920" data-height="1080">
+     data-duration="58.8" data-width="1920" data-height="1080">
 
   <div id="bg" class="fill"></div>
 
@@ -187,9 +187,9 @@
     <div id="s4-json-note">classify it once, re-run, done</div>
   </section>
 
-  <section class="scene clip" id="scene-5" data-start="39.46" data-duration="11.03" data-track-index="1">
+  <section class="scene clip" id="scene-5" data-start="39.46" data-duration="10.82" data-track-index="1">
     <div class="chip" id="s5-chip">03</div>
-    <div class="step-title" id="s5-title">One canonical copy</div>
+    <div class="step-title" id="s5-title">One shared source file</div>
     <svg id="s5-flow" width="1440" height="460" viewBox="0 0 1440 460">
       <g class="ngroup" id="s5-n1">
         <rect class="node" x="40" y="160" width="480" height="140" rx="16"/>
@@ -201,7 +201,7 @@
       <g class="ngroup" id="s5-n2">
         <rect class="node" x="960" y="30" width="440" height="120" rx="16"/>
         <text class="nlabel" x="1010" y="85">explainer-video</text>
-        <text class="nsub" x="1010" y="120">vendored copy</text>
+        <text class="nsub" x="1010" y="120">its own exact copy</text>
       </g>
       <g class="ngroup" id="s5-n3">
         <rect class="node" x="960" y="310" width="440" height="120" rx="16"/>
@@ -213,7 +213,7 @@
     <div id="s5-badge-sub">the smoke test keeps every copy in sync</div>
   </section>
 
-  <section class="scene clip" id="scene-6" data-start="50.49" data-duration="8.51" data-track-index="1">
+  <section class="scene clip" id="scene-6" data-start="50.28" data-duration="8.52" data-track-index="1">
     <div id="s6-recap">Write it naturally.<br>It <b>speaks it right</b>.</div>
     <div id="s6-footer" class="mono">mhuot/explainer-video-skill &middot; shared/tts/tts_pronounce.py</div>
   </section>
@@ -223,13 +223,13 @@
   <audio id="aud-s2" data-start="6.85" data-duration="12.0" data-track-index="7" data-volume="1" src="assets/audio/s2_context.wav"></audio>
   <audio id="aud-s3" data-start="19.35" data-duration="9.23" data-track-index="7" data-volume="1" src="assets/audio/s3_step1.wav"></audio>
   <audio id="aud-s4" data-start="29.08" data-duration="10.18" data-track-index="7" data-volume="1" src="assets/audio/s4_step2.wav"></audio>
-  <audio id="aud-s5" data-start="39.76" data-duration="10.53" data-track-index="7" data-volume="1" src="assets/audio/s5_step3.wav"></audio>
-  <audio id="aud-s6" data-start="50.79" data-duration="7.35" data-track-index="7" data-volume="1" src="assets/audio/s6_recap.wav"></audio>
+  <audio id="aud-s5" data-start="39.76" data-duration="10.32" data-track-index="7" data-volume="1" src="assets/audio/s5_step3.wav"></audio>
+  <audio id="aud-s6" data-start="50.58" data-duration="7.35" data-track-index="7" data-volume="1" src="assets/audio/s6_recap.wav"></audio>
 
   <script src="assets/gsap.min.js"></script>
   <script>
     // Scene starts — must match the section data-start attributes above.
-    const S1 = 0, S2 = 6.55, S3 = 19.05, S4 = 28.78, S5 = 39.46, S6 = 50.49;
+    const S1 = 0, S2 = 6.55, S3 = 19.05, S4 = 28.78, S5 = 39.46, S6 = 50.28;
 
     const tl = gsap.timeline({ paused: true });
 
@@ -298,7 +298,7 @@
       { opacity: 1, y: 0, duration: 0.8, ease: "power2.out" }, S6 + 0.4);
     tl.fromTo("#s6-footer", { opacity: 0 },
       { opacity: 1, duration: 0.6, ease: "none" }, S6 + 5.6);
-    tl.to("#scene-6", { opacity: 0, duration: 0.8, ease: "power1.in" }, 58.1);
+    tl.to("#scene-6", { opacity: 0, duration: 0.8, ease: "power1.in" }, 57.9);
 
     window.__timelines = window.__timelines || {};
     window.__timelines["tts-pronounce-explainer"] = tl;

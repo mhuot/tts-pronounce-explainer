@@ -29,11 +29,12 @@ then a warning line (warning color `#d83b01` on light ground):
 Then a small JSON card rises: `tools/pronunciation.local.json` with
 `{ "XQJ": "letters" }` — classify and re-run.
 
-## s5 — Step 03 · One canonical copy
-Chip 03 + title "One canonical copy". Center node `shared/tts/tts_pronounce.py`
-fans out (two drawn edges) to `explainer-video/scripts/` and
-`future TTS skill…`. A badge lands: `cmp ✓ byte-identical` (success `#107c10`
-adjusted for AA if needed) + sub-line "smoke test enforces sync".
+## s5 — Step 03 · One shared source file (v2: de-jargoned from "canonical/vendored")
+Chip 03 + title "One shared source file". Center node
+`shared/tts/tts_pronounce.py` fans out (two drawn edges) to
+`explainer-video/scripts/` ("its own exact copy") and `future TTS skill…`.
+A badge lands: `cmp ✓ byte-identical` (success `#107c10`) + sub-line
+"smoke test enforces sync".
 
 ## s6 — Recap + close
 One-line recap, then title card: "Write it naturally. It speaks it right."

@@ -1,4 +1,18 @@
-# Self-review — explainer-v1.mp4 (2026-07-20)
+# Self-review — explainer-v2.mp4 (2026-07-20)
+
+## v2 revision (owner request: de-jargon "vendored")
+
+- s5 narration: "One canonical file, vendored byte for byte…" → "One shared
+  source file, copied byte for byte…"; s5 title "One canonical copy" → "One
+  shared source file"; node sub-label "vendored copy" → "its own exact copy".
+- s5 WAV re-measured 10.53 s → 10.32 s; timing re-derived from s5 onward
+  (S6 50.49 → 50.28, TOTAL 59.00 → 58.80). Scenes 1–4 and 6 durations
+  identical (deterministic Kokoro), untouched.
+- Re-validated: lint 0 errors, check passed (contrast 20/20 AA), s5 snapshot
+  and v2 render frames (t=45, t=52) viewed clean.
+- v2 measured: duration 58.837 s (plan 58.80, ✓ ±0.1), max_volume −6.5 dB.
+
+# v1 self-review — explainer-v1.mp4 (2026-07-20)
 
 ## Plan vs. measured
 

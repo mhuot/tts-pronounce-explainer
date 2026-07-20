@@ -57,9 +57,9 @@ SCENE_NARRATIONS: list[tuple[str, str]] = [
     ),
     (
         "s5_step3",
-        "The module is plain standard-library Python. One canonical file, "
-        "vendored byte for byte into each skill that speaks — and a smoke "
-        "test keeps every copy in sync.",
+        "The module is plain standard-library Python. One shared source "
+        "file, copied byte for byte into each skill that speaks — and a "
+        "smoke test keeps every copy in sync.",
     ),
     (
         "s6_recap",

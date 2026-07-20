@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How the pipeline learns to say ECG</title>
+<!--
+  Timing derived from production/assets/audio/durations.json (LOCKED script):
+    d = [5.85, 12.00, 9.23, 10.18, 10.53, 7.35]
+    narration starts n = [0.50, 6.85, 19.35, 29.08, 39.76, 50.79]
+    scene starts     S = [0, 6.55, 19.05, 28.78, 39.46, 50.49]
+    TOTAL = 59.00 (last narration ends 58.14 + fade)
+  The three timing surfaces that must agree: scene data-start/duration,
+  audio data-start, and the JS S1..S6 constants below.
+-->
+<style>
+  :root {
+    --ground: #f5f7fa;
+    --panel: #ffffff;
+    --ink: #1a2733;
+    --ink-dim: #51606d;
+    --accent: #0078d4;
+    --hairline: #d5dde5;
+    --success: #107c10;
+    --warning: #d83b01;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  #stage {
+    position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: var(--ink);
+  }
+  .fill { position: absolute; inset: 0; }
+  #bg { background: var(--ground); }
+  .scene { position: absolute; inset: 0; }
+  .mono { font-family: "SF Mono", Menlo, ui-monospace, monospace; }
+
+  /* s1 — hook */
+  #s1-q { position: absolute; left: 200px; right: 200px; top: 360px; display: block;
+          font-size: 76px; font-weight: 650; text-align: center; opacity: 0; }
+  #s1-q b { color: var(--accent); font-weight: 650; }
+  #s1-opts { position: absolute; left: 200px; right: 200px; top: 560px; display: block;
+             text-align: center; font-size: 46px; color: var(--ink-dim); }
+  #s1-opt-word, #s1-opt-letters { display: inline-block; margin: 0 44px; opacity: 0; }
+  #s1-opt-letters { letter-spacing: 2px; }
+
+  /* s2 — context: pipeline flow + old pain */
+  #s2-title { position: absolute; left: 240px; top: 150px; display: block;
+              font-size: 52px; font-weight: 650; opacity: 0; }
+  #s2-flow { position: absolute; left: 240px; top: 300px; display: block; }
+  .node { fill: var(--panel); stroke: var(--hairline); stroke-width: 2; }
+  .edge { fill: none; stroke: var(--accent); stroke-width: 4;
+          stroke-dasharray: 600; stroke-dashoffset: 600; }
+  .nlabel { font-family: "SF Mono", Menlo, ui-monospace, monospace;
+            font-size: 30px; fill: var(--ink); }
+  .nsub { font-family: "Segoe UI", system-ui, sans-serif;
+          font-size: 24px; fill: var(--ink-dim); }
+  .ngroup { opacity: 0; }
+  #s2-before { position: absolute; left: 240px; top: 770px; display: block; opacity: 0; }
+  #s2-before-cap { display: block; font-size: 30px; color: var(--ink-dim); margin-bottom: 18px; }
+  #s2-before-line { display: block; font-size: 44px; color: var(--ink);
+                    text-decoration: line-through; text-decoration-color: var(--warning);
+                    text-decoration-thickness: 5px; }
+
+  /* step scenes shared */
+  .chip { position: absolute; left: 120px; top: 120px; display: block;
+          width: 96px; height: 96px; border-radius: 20px; background: var(--accent);
+          color: #ffffff; font-size: 44px; font-weight: 700;
+          text-align: center; line-height: 96px; opacity: 0; }
+  .step-title { position: absolute; left: 250px; top: 142px; display: block;
+                font-size: 52px; font-weight: 650; opacity: 0; }
+
+  /* s3 — lexicon cards */
+  .lex-card { position: absolute; top: 440px; width: 480px; height: 280px;
+              background: var(--panel); border: 1px solid var(--hairline);
+              border-radius: 16px; padding: 40px; opacity: 0;
+              box-shadow: 0 20px 40px rgba(0,0,0,0.05); }
+  #s3-card-word { left: 180px; }
+  #s3-card-letters { left: 720px; }
+  #s3-card-custom { left: 1260px; }
+  .lex-token { display: block; font-size: 48px; font-weight: 700; }
+  .lex-arrow { display: block; font-size: 34px; color: var(--ink-dim); margin-top: 16px; }
+  .lex-spoken { display: block; font-size: 42px; color: var(--accent); margin-top: 14px; }
+  .lex-class { display: block; font-size: 26px; color: var(--ink-dim); margin-top: 22px;
+               text-transform: uppercase; letter-spacing: 2px; }
+
+  /* s4 — unknowns */
+  #s4-row { position: absolute; left: 240px; top: 400px; display: block;
+            font-size: 56px; opacity: 0; }
+  #s4-row b { color: var(--accent); font-weight: 700; }
+  #s4-row .dim { color: var(--ink-dim); }
+  #s4-warn { position: absolute; left: 240px; top: 560px; display: block;
+             font-size: 32px; color: var(--warning); opacity: 0; }
+  #s4-json { position: absolute; left: 1090px; top: 360px; width: 610px;
+             background: var(--panel); border: 1px solid var(--hairline);
+             border-radius: 16px; padding: 36px 44px; opacity: 0;
+             box-shadow: 0 20px 40px rgba(0,0,0,0.05); }
+  #s4-json-path { display: block; font-size: 26px; color: var(--ink-dim); margin-bottom: 20px; }
+  #s4-json-body { display: block; font-size: 38px; line-height: 1.5; }
+  #s4-json-note { position: absolute; left: 240px; top: 700px; display: block;
+                  font-size: 30px; color: var(--ink-dim); opacity: 0; }
+
+  /* s5 — canonical copy fan-out */
+  #s5-flow { position: absolute; left: 240px; top: 300px; display: block; }
+  #s5-badge { position: absolute; left: 300px; top: 800px; display: block;
+              font-size: 36px; font-weight: 650; color: var(--success); opacity: 0; }
+  #s5-badge-sub { position: absolute; left: 300px; top: 860px; display: block;
+                  font-size: 28px; color: var(--ink-dim); opacity: 0; }
+
+  /* s6 — recap + title card */
+  #s6-recap { position: absolute; left: 200px; right: 200px; top: 400px; display: block;
+              font-size: 64px; font-weight: 650; text-align: center; opacity: 0; }
+  #s6-recap b { color: var(--accent); font-weight: 650; }
+  #s6-footer { position: absolute; left: 200px; right: 200px; top: 590px; display: block;
+               font-size: 32px; color: var(--ink-dim); text-align: center; opacity: 0; }
+</style>
+</head>
+<body>
+<div id="stage" data-composition-id="tts-pronounce-explainer" data-start="0"
+     data-duration="59" data-width="1920" data-height="1080">
+
+  <div id="bg" class="fill"></div>
+
+  <section class="scene clip" id="scene-1" data-start="0" data-duration="6.55" data-track-index="1">
+    <div id="s1-q">Your script says <b>ECG</b>.</div>
+    <div id="s1-opts"><span id="s1-opt-word">read as a word?</span><span id="s1-opt-letters" class="mono">E&thinsp;·&thinsp;C&thinsp;·&thinsp;G&thinsp;?</span></div>
+  </section>
+
+  <section class="scene clip" id="scene-2" data-start="6.55" data-duration="12.5" data-track-index="1">
+    <div id="s2-title">Every video is source code</div>
+    <svg id="s2-flow" width="1440" height="400" viewBox="0 0 1440 400">
+      <g class="ngroup" id="s2-n1">
+        <rect class="node" x="40" y="120" width="360" height="140" rx="16"/>
+        <text class="nlabel" x="100" y="185">script.md</text>
+        <text class="nsub" x="100" y="225">written naturally</text>
+      </g>
+      <polyline class="edge" id="s2-e1" points="400,190 560,190"/>
+      <g class="ngroup" id="s2-n2">
+        <rect class="node" x="560" y="120" width="360" height="140" rx="16"/>
+        <text class="nlabel" x="620" y="185">Kokoro TTS</text>
+        <text class="nsub" x="620" y="225">local, offline</text>
+      </g>
+      <polyline class="edge" id="s2-e2" points="920,190 1080,190"/>
+      <g class="ngroup" id="s2-n3">
+        <rect class="node" x="1080" y="120" width="320" height="140" rx="16"/>
+        <text class="nlabel" x="1140" y="185">scene WAVs</text>
+        <text class="nsub" x="1140" y="225">24 kHz</text>
+      </g>
+    </svg>
+    <div id="s2-before">
+      <span id="s2-before-cap">until now, scripts spelled it phonetically:</span>
+      <span id="s2-before-line" class="mono">"the E C G feeds the A I"</span>
+    </div>
+  </section>
+
+  <section class="scene clip" id="scene-3" data-start="19.05" data-duration="9.73" data-track-index="1">
+    <div class="chip" id="s3-chip">01</div>
+    <div class="step-title" id="s3-title">A lexicon decides</div>
+    <div class="lex-card" id="s3-card-word">
+      <span class="lex-token mono">NASA</span>
+      <span class="lex-arrow">stays</span>
+      <span class="lex-spoken">"NASA"</span>
+      <span class="lex-class">word</span>
+    </div>
+    <div class="lex-card" id="s3-card-letters">
+      <span class="lex-token mono">ECG</span>
+      <span class="lex-arrow">becomes</span>
+      <span class="lex-spoken">"E C G"</span>
+      <span class="lex-class">letters</span>
+    </div>
+    <div class="lex-card" id="s3-card-custom">
+      <span class="lex-token mono">SaaS</span>
+      <span class="lex-arrow">becomes</span>
+      <span class="lex-spoken">"sass"</span>
+      <span class="lex-class">custom form</span>
+    </div>
+  </section>
+
+  <section class="scene clip" id="scene-4" data-start="28.78" data-duration="10.68" data-track-index="1">
+    <div class="chip" id="s4-chip">02</div>
+    <div class="step-title" id="s4-title">Unknowns fail safe</div>
+    <div id="s4-row"><span class="mono">XQJ</span><span class="dim"> &nbsp;&rarr;&nbsp; </span><b class="mono">X Q J</b></div>
+    <div id="s4-warn" class="mono">WARNING: unknown acronyms spelled letter-by-letter: XQJ</div>
+    <div id="s4-json">
+      <span id="s4-json-path" class="mono">tools/pronunciation.local.json</span>
+      <span id="s4-json-body" class="mono">{ "XQJ": "letters" }</span>
+    </div>
+    <div id="s4-json-note">classify it once, re-run, done</div>
+  </section>
+
+  <section class="scene clip" id="scene-5" data-start="39.46" data-duration="11.03" data-track-index="1">
+    <div class="chip" id="s5-chip">03</div>
+    <div class="step-title" id="s5-title">One canonical copy</div>
+    <svg id="s5-flow" width="1440" height="460" viewBox="0 0 1440 460">
+      <g class="ngroup" id="s5-n1">
+        <rect class="node" x="40" y="160" width="480" height="140" rx="16"/>
+        <text class="nlabel" x="90" y="225">tts_pronounce.py</text>
+        <text class="nsub" x="90" y="265">shared/tts &middot; stdlib only</text>
+      </g>
+      <polyline class="edge" id="s5-e1" points="520,200 960,90"/>
+      <polyline class="edge" id="s5-e2" points="520,260 960,370"/>
+      <g class="ngroup" id="s5-n2">
+        <rect class="node" x="960" y="30" width="440" height="120" rx="16"/>
+        <text class="nlabel" x="1010" y="85">explainer-video</text>
+        <text class="nsub" x="1010" y="120">vendored copy</text>
+      </g>
+      <g class="ngroup" id="s5-n3">
+        <rect class="node" x="960" y="310" width="440" height="120" rx="16"/>
+        <text class="nlabel" x="1010" y="365">future TTS skills</text>
+        <text class="nsub" x="1010" y="400">same file, same lexicon</text>
+      </g>
+    </svg>
+    <div id="s5-badge">cmp &#10003; byte-identical</div>
+    <div id="s5-badge-sub">the smoke test keeps every copy in sync</div>
+  </section>
+
+  <section class="scene clip" id="scene-6" data-start="50.49" data-duration="8.51" data-track-index="1">
+    <div id="s6-recap">Write it naturally.<br>It <b>speaks it right</b>.</div>
+    <div id="s6-footer" class="mono">mhuot/explainer-video-skill &middot; shared/tts/tts_pronounce.py</div>
+  </section>
+
+  <!-- media: direct children of root, explicit unique ids, track 7 = narration -->
+  <audio id="aud-s1" data-start="0.5" data-duration="5.85" data-track-index="7" data-volume="1" src="assets/audio/s1_hook.wav"></audio>
+  <audio id="aud-s2" data-start="6.85" data-duration="12.0" data-track-index="7" data-volume="1" src="assets/audio/s2_context.wav"></audio>
+  <audio id="aud-s3" data-start="19.35" data-duration="9.23" data-track-index="7" data-volume="1" src="assets/audio/s3_step1.wav"></audio>
+  <audio id="aud-s4" data-start="29.08" data-duration="10.18" data-track-index="7" data-volume="1" src="assets/audio/s4_step2.wav"></audio>
+  <audio id="aud-s5" data-start="39.76" data-duration="10.53" data-track-index="7" data-volume="1" src="assets/audio/s5_step3.wav"></audio>
+  <audio id="aud-s6" data-start="50.79" data-duration="7.35" data-track-index="7" data-volume="1" src="assets/audio/s6_recap.wav"></audio>
+
+  <script src="assets/gsap.min.js"></script>
+  <script>
+    // Scene starts — must match the section data-start attributes above.
+    const S1 = 0, S2 = 6.55, S3 = 19.05, S4 = 28.78, S5 = 39.46, S6 = 50.49;
+
+    const tl = gsap.timeline({ paused: true });
+
+    // s1 — hook: question, then the two options as narration poses them
+    tl.fromTo("#s1-q", { opacity: 0, y: 26 },
+      { opacity: 1, y: 0, duration: 0.8, ease: "power2.out" }, S1 + 0.4);
+    tl.fromTo("#s1-opt-word", { opacity: 0, y: 14 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, S1 + 3.0);
+    tl.fromTo("#s1-opt-letters", { opacity: 0, y: 14 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, S1 + 4.3);
+
+    // s2 — context: pipeline draws left→right, then the old phonetic pain
+    tl.fromTo("#s2-title", { opacity: 0, x: -20 },
+      { opacity: 1, x: 0, duration: 0.6, ease: "power2.out" }, S2 + 0.4);
+    tl.fromTo("#s2-n1", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "none" }, S2 + 1.0);
+    tl.to("#s2-e1", { strokeDashoffset: 0, duration: 0.8, ease: "power1.inOut" }, S2 + 2.4);
+    tl.fromTo("#s2-n2", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "none" }, S2 + 3.0);
+    tl.to("#s2-e2", { strokeDashoffset: 0, duration: 0.8, ease: "power1.inOut" }, S2 + 4.4);
+    tl.fromTo("#s2-n3", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "none" }, S2 + 5.0);
+    tl.fromTo("#s2-before", { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.7, ease: "power2.out" }, S2 + 6.9);
+
+    // s3 — step 01: cards land as narration names each directive class
+    tl.fromTo("#s3-chip", { opacity: 0, scale: 0.9 },
+      { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.4)" }, S3 + 0.3);
+    tl.fromTo("#s3-title", { opacity: 0, x: -20 },
+      { opacity: 1, x: 0, duration: 0.6, ease: "power2.out" }, S3 + 0.5);
+    tl.fromTo("#s3-card-word", { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, S3 + 2.6);
+    tl.fromTo("#s3-card-letters", { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, S3 + 4.6);
+    tl.fromTo("#s3-card-custom", { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, S3 + 8.0);
+
+    // s4 — step 02: unknown token → spelled → reported → classified
+    tl.fromTo("#s4-chip", { opacity: 0, scale: 0.9 },
+      { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.4)" }, S4 + 0.3);
+    tl.fromTo("#s4-title", { opacity: 0, x: -20 },
+      { opacity: 1, x: 0, duration: 0.6, ease: "power2.out" }, S4 + 0.5);
+    tl.fromTo("#s4-row", { opacity: 0, y: 20 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, S4 + 1.4);
+    tl.fromTo("#s4-warn", { opacity: 0, y: 14 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, S4 + 5.6);
+    tl.fromTo("#s4-json", { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, S4 + 7.4);
+    tl.fromTo("#s4-json-note", { opacity: 0 },
+      { opacity: 1, duration: 0.5, ease: "none" }, S4 + 8.2);
+
+    // s5 — step 03: canonical file fans out, sync badge lands with the claim
+    tl.fromTo("#s5-chip", { opacity: 0, scale: 0.9 },
+      { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.4)" }, S5 + 0.3);
+    tl.fromTo("#s5-title", { opacity: 0, x: -20 },
+      { opacity: 1, x: 0, duration: 0.6, ease: "power2.out" }, S5 + 0.5);
+    tl.fromTo("#s5-n1", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "none" }, S5 + 1.0);
+    tl.to("#s5-e1", { strokeDashoffset: 0, duration: 0.8, ease: "power1.inOut" }, S5 + 3.3);
+    tl.fromTo("#s5-n2", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "none" }, S5 + 3.9);
+    tl.to("#s5-e2", { strokeDashoffset: 0, duration: 0.8, ease: "power1.inOut" }, S5 + 4.3);
+    tl.fromTo("#s5-n3", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "none" }, S5 + 4.9);
+    tl.fromTo("#s5-badge", { opacity: 0, y: 14 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, S5 + 7.8);
+    tl.fromTo("#s5-badge-sub", { opacity: 0 },
+      { opacity: 1, duration: 0.5, ease: "none" }, S5 + 8.4);
+
+    // s6 — recap + close, then fade to end the video
+    tl.fromTo("#s6-recap", { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.8, ease: "power2.out" }, S6 + 0.4);
+    tl.fromTo("#s6-footer", { opacity: 0 },
+      { opacity: 1, duration: 0.6, ease: "none" }, S6 + 5.6);
+    tl.to("#scene-6", { opacity: 0, duration: 0.8, ease: "power1.in" }, 58.1);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["tts-pronounce-explainer"] = tl;
+  </script>
+</div>
+</body>
+</html>
